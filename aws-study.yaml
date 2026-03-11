@@ -233,4 +233,71 @@ Resources:
       Port: 80
       DefaultActions:
         - Type: forward
-          TargetGroupArn: !Ref MyTargetGroup# study31
+          TargetGroupArn: !Ref MyTargetGroup
+#CloudWatch
+  EC2CPUutilizationAlarm:  
+     Type: AWS::CloudWatch::Alarm
+     Properties:
+      AlarmName: study-cpu-utilization-alarm
+      AlarmDescription: "EC2I-prodのCPU使用率が2%以上になりました"
+      
+      Namespace: "AWS/EC2"
+      Dimensions:
+        - Name: "InstanceId"
+          Value: !Ref myEC2Instance
+      MetricName: CPUUtilization
+      Unit: Percent
+
+      Period: 300
+      Statistic: "Average"
+
+      Threshold: 2
+      ComparisonOperator: "GreaterThanOrEqualToThreshold"
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      TreatMissingData: missing
+
+      ActionsEnabled: true
+      AlarmActions:
+        - arn:aws:sns:ap-northeast-1:251740341306:EC2-test-alarm
+#WAF
+  WebACL:
+     Type: AWS::WAFv2::WebACL
+     Properties:
+       Name: study-web-acl
+       Scope: REGIONAL
+       DefaultAction:
+         Allow: {}
+       VisibilityConfig:
+         CloudWatchMetricsEnabled: true
+         MetricName: sampleWebACL
+         SampledRequestsEnabled: true
+       Rules: 
+         - Name: AWSCommonRules
+           Priority: 1
+           OverrideAction:
+             None: {}
+           Statement:
+             ManagedRuleGroupStatement:
+               VendorName: AWS
+               Name: AWSManagedRulesCommonRuleSet
+           VisibilityConfig:
+             CloudWatchMetricsEnabled: true
+             MetricName: commonRules
+             SampledRequestsEnabled: true
+  WafLogGroup:
+     Type: AWS::Logs::LogGroup
+     Properties:
+      LogGroupName: aws-waf-logs-study
+      RetentionInDays: 7
+  WafLogging:
+     Type: AWS::WAFv2::LoggingConfiguration
+     Properties:
+       ResourceArn: !GetAtt WebACL.Arn
+       LogDestinationConfigs:
+         - !GetAtt WafLogGroup.Arn
+  WafAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      ResourceArn: !GetAtt MyALB.LoadBalancerArn
+      WebACLArn: !GetAtt WebACL.Arn
